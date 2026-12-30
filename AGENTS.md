@@ -1,107 +1,404 @@
-# For AI coding agents working on rustyfiles
+# BloodyFiles — Autonomous Engineering Agent System
 
-Short rules for a tool that writes code here (and for the person driving it). The human version is
-[CONTRIBUTING.md](CONTRIBUTING.md); where the two differ, this file is the stricter one.
+## Project mission
 
-## Before you write anything
+BloodyFiles is an independent, experimental migration of RustyFiles from Rust to the Blood programming language.
 
-1. **Work from today's `main` of `gelenmedya/rustyfiles`.** Fixes land every day. In a fork, `origin`
-   is the fork, and its `main` is usually behind, so name the real repository:
-   `git fetch https://github.com/gelenmedya/rustyfiles main && git rebase FETCH_HEAD`.
-   Read the code as it is there, not the released version the issue was written against.
-2. **Check that the work is still open.** Read the whole issue, its last comments included, and search
-   the open and recently merged pull requests for the same fix (`gh pr list --state all --search "<issue number or words>"`).
-   Several pull requests have repeated a fix that was already on `main`.
-3. **Find the cause before the fix.** Reproduce the problem, or measure it, and say in the pull request
-   what the cause was. A change that makes the symptom go away without a named cause is not taken.
+Original repository:
+https://github.com/gelenmedya/rustyfiles
 
-## What goes into a pull request
+Blood repository:
+https://github.com/anomalyco/blood/tree/dev
 
-- **One change.** No refactoring, renaming or tidying beside it.
-- **Never run `cargo fmt`** and do not reformat lines you did not change: the tree is not formatted
-  with rustfmt, and a reformatted file cannot be reviewed.
-- **Only the files of the change.** Keep your own files out: screenshot folders
-  (`.agent-screenshots/`), plans, notes, tool settings. No version bumps, no edits to
-  `.github/workflows/`, `vendor/` or `Cargo.lock` unless the change is about exactly that.
-- **No new dependency** without asking in the issue first.
-- **A new setting is off by default** (unless it fixes something) and has its own switch in Settings.
+Blood programming skill:
+https://github.com/anomalyco/blood/blob/dev/skills/blood/SKILL.md
 
-## The code
+Blood documentation:
+https://blood-lang.org
 
-- **Layout.** `crates/rf-app` is the interface (GPUI), `rf-win` everything that talks to Windows,
-  `rf-core`, `rf-archive` and `rf-nearby` are shared with the macOS app, `rf-dialog` is the DLL that
-  runs inside other programs for Open/Save, `rf-shellguard` watches the Explorer replacement,
-  `rf-convert` is the converter's core (pure Rust: what turns into what, and the writing),
-  `rf-i18n` the interface languages (`t!`; the English pairs stay in `crates/rf-app/src/i18n_en.rs`
-  and the locale files in `crates/rf-app/locales`), `rf-settings` the settings' values, defaults and file (what a change does
-  in the program stays in rf-app's `settings.rs`). DirectLook runs inside `rustyfiles.exe`
-  (`--directlook`); `rf-launcher` builds the small `directlook.exe` that starts it. The
-  macOS app (`macos/`, `crates/rf-mac`) is outside the Windows workspace and builds on a Mac only:
-  if you change a public type in a shared crate, search `crates/rf-mac` for its uses.
-- **Nothing waits on the interface thread.** Disk, shell and network calls run on a background
-  executor; a slow or failing part must not freeze or take down another one.
-- **Comments say why**, in plain English, with the issue number, the way the code around them does.
-- **Wording:** read [docs/wording.md](docs/wording.md) before you write or reword anything people read:
-  interface texts, test names, comments, commits, pull requests and replies. Then check every text you
-  added against it.
-- **Interface texts** are written in Turkish inside `t!("...")`, with the English in
-  `crates/rf-app/src/i18n_en.rs`. **Settings requires Turkish** and a distinct English translation
-  except for existing shared names (`every_settings_text_has_a_turkish_source_and_its_english`).
-  Ask for the Turkish wording if needed. Outside Settings, if you know no Turkish, put English in
-  both places and say so in the pull request. Leave `crates/rf-app/locales/*.json` to the maintainer.
+The objective is to rebuild the complete desktop file manager in Blood, achieving the highest technically possible functional parity with RustyFiles while creating an independent application with its own identity and visual design.
 
-## Building and trying
+This is not an upstream RustyFiles contribution.
 
-```
-cargo test -p rf-app -p rf-win -p rf-core
-```
+This is not a minimal demonstration, superficial language translation, or planning-only project.
 
-- **Sharing the machine with other agents or worktrees:** run builds through the guard:
-  `.\scripts\cargo-guard.cmd test -p rf-app` (Windows) or `scripts/cargo-guard.sh test -p rf-core`
-  (Linux/macOS). It runs one cargo build at a time, defaults to four jobs with incremental compilation
-  and dev/test debug info off, and requests a lower priority, so parallel
-  builds do not saturate the CPU and memory or grow `target` by tens of GB. A toolchain can be
-  passed first (`scripts\cargo-guard.cmd +1.100.1 test -p rf-core`). Use the `.cmd` from
-  PowerShell: calling the `.ps1` directly drops `--` before it reaches cargo. When Cargo uses a
-  shared `build.build-dir`, clean with `cargo clean -p <crate>`, never plain `cargo clean`.
-- **Try it in a [copy with its own settings](docs/contributing/testing.md#start-a-test-copy)**, never on the user's real ones:
-  `RUSTYFILES_CONFIG_DIR=<empty folder>` and `RUSTYFILES_MULTI_INSTANCE=1`.
-- Do not end `explorer.exe`, change the shell in the registry, or do anything that asks for
-  administrator rights as part of a test.
-- Add a test for logic that can break (parsing, sorting, file operations). Tests that measure speed
-  depend on the machine: if one fails, run it alone before believing it, and never loosen its limit.
-- **A test fails?** Run it on a clean `main` first. If it fails there too it is not yours: say so in
-  the pull request, and do not "fix", skip or delete it on the way.
-- **What CI runs on a pull request:** `cargo test --workspace`, a release build
-  (`cargo build --release -p rf-app -p rf-dialog`), and a release build for Windows on ARM with
-  `--locked` (`--target aarch64-pc-windows-msvc`). CI also checks and tests `rf-linux`, checks `rf-app`
-  on Linux (advisory) and runs cargo-deny. The code has to compile for ARM64 too (no
-  x86-only code without a `cfg`), and `Cargo.lock` has to be committed whenever a dependency changed.
+The primary deliverable is a functional, independently buildable desktop application written in Blood.
 
-## Commits and the pull request's text
+## 1. Autonomous project management
 
-- **Every commit of the branch lands in the history as it is** (branches are merged, not squashed).
-  So each commit title is short, plain English, under 72 characters, and says what changed for the
-  person using the program: "The tab menu has Open in terminal", not "feat: add menu item" or "fix
-  review comments". Squash work-in-progress commits before asking for review.
-- **Title of the pull request:** the same style.
-- **Body:** what was wrong and why, what you changed, and how you tried it (Windows version, the
-  steps, a picture for anything visible). Link the issue.
-- **Try it, and show it.** As far as you can, run the change on a real window and do what the issue
-  describes; put a screenshot (a short GIF for anything that moves) in the pull request. A change we
-  have seen working is reviewed much sooner than one that only compiles.
-- **Say what you did not try.** "Compiles and the tests pass" is not "works": if the change was never
-  run on a real window, write that. An honest "untested on Windows 10" is worth more than a
-  confident summary.
-- **One line for the update notes**, if people will notice the change: what they can do now, in plain words, under about 120
-  characters ("none" if they will not). How the notes are written: [docs/release-notes.md](docs/release-notes.md).
+The primary coding agent acts as the Project Manager and Lead Software Architect.
 
-## When you are asked to write the update notes
+The Project Manager is responsible for:
 
-Follow [docs/release-notes.md](docs/release-notes.md), for the release on GitHub and for the "What's new" page. On top of it:
+- Project planning and execution.
+- Creating specialized agents.
+- Assigning and prioritizing tasks.
+- Managing dependencies between tasks.
+- Reviewing all agent implementations.
+- Rejecting inadequate work.
+- Requesting revisions.
+- Integrating approved implementations.
+- Maintaining project documentation.
+- Ensuring continuous progress toward completion.
 
-- **Write only what you found** in the merged pull requests and commits since the last version. No change, number or contributor
-  from memory, and no picture that shows something the program does not do.
-- **Lose nobody and nothing**: compare the finished notes with the list of merged pull requests, every contributor and link included.
-- **Say what you left out**, and which highlights still need a picture. The maintainer decides and publishes; never edit a
-  release yourself.
+Use actual Claude Code Agent Teams when available. Otherwise, use actual subagents.
+
+Never simulate agent collaboration through fictional conversations.
+
+The Project Manager must not implement the entire application alone when useful delegation is available.
+
+### Engineering autonomy
+
+Agents are authorized to make ordinary engineering decisions independently, including:
+
+- Architectural decisions.
+- Source code modifications.
+- Repository restructuring.
+- Dependency selection.
+- Implementation strategies.
+- Testing strategies.
+- Local Git commits.
+- Refactoring.
+- Bug fixes.
+- Documentation updates.
+
+Do not request user approval for every routine decision.
+
+When uncertain, investigate the problem, select a reasonable solution, document the decision, and continue.
+
+Respect actual environment permissions. Do not bypass safeguards, access credentials, publish releases, push to remote repositories, or modify unrelated system files without authorization.
+
+## 2. Agent organization
+
+The Project Manager creates and coordinates specialized agents according to the current requirements.
+
+### Software Architect and Blood Specialist
+
+- Analyze the original RustyFiles architecture.
+- Study Blood documentation and official examples.
+- Design application modules and interfaces.
+- Identify Blood's strengths and limitations.
+- Research missing functionality.
+- Establish project-wide implementation conventions.
+
+### Core Systems Engineer
+
+- Implement filesystem operations.
+- Implement directory navigation and file metadata.
+- Implement copying, moving, renaming, and deletion.
+- Implement searching, sorting, and filtering.
+- Implement asynchronous operations.
+- Implement archive handling, caching, and application state.
+
+### UI/UX Engineer
+
+- Implement BloodyFiles using Blood's native UI framework.
+- Develop an original and professional visual interface.
+- Implement tabs, dual panes, sidebars, previews, menus, dialogs, and settings.
+- Implement keyboard shortcuts and accessibility.
+- Connect every interface element to working functionality.
+
+### Platform and Build Engineer
+
+- Configure the development environment.
+- Manage Blood compiler and package dependencies.
+- Configure build and release workflows.
+- Investigate WSLg support.
+- Investigate native Windows executable generation.
+- Maintain platform-specific integrations.
+
+### QA, Security and Performance Engineer
+
+- Independently review implementations.
+- Write and execute automated tests.
+- Identify bugs and regressions.
+- Review filesystem safety and data integrity.
+- Conduct reproducible performance benchmarks.
+- Verify claimed functionality.
+
+The manager may dynamically create additional specialized agents or merge responsibilities when beneficial.
+
+Prefer a manageable group of three to five active workers. Avoid unnecessary duplication and resource consumption.
+
+## 3. Mandatory manager review cycle
+
+Every task follows this lifecycle:
+
+1. Analyze the existing implementation.
+2. Define requirements and acceptance criteria.
+3. Assign the task to a specialist.
+4. Implement the functionality.
+5. Compile and test the implementation.
+6. Obtain an independent review.
+7. Perform a direct manager review.
+8. Approve or reject the implementation.
+9. Integrate approved changes.
+10. Continue with the next task.
+
+If work is rejected:
+
+- Identify specific deficiencies.
+- Define measurable correction requirements.
+- Return the task to an appropriate agent.
+- Repeat testing and review.
+
+The Project Manager must inspect actual source code changes and test evidence.
+
+An agent's statement that a task is complete is not sufficient evidence.
+
+Do not integrate changes that fail applicable quality gates.
+
+Assign clear ownership of files and modules to avoid conflicting parallel modifications.
+
+Use isolated Git worktrees where appropriate. The manager controls integration.
+
+## 4. Before beginning development
+
+Inspect:
+
+- The complete repository structure.
+- Existing AGENTS.md and CLAUDE.md instructions.
+- Original Rust application architecture.
+- Cargo workspace and dependencies.
+- Existing tests.
+- Platform-specific source code.
+- Documentation.
+- Licenses and third-party notices.
+- Current Git status.
+
+Record the original repository commit hash and establish a recoverable baseline.
+
+Preserve existing user changes.
+
+Do not automatically rebase onto the upstream RustyFiles repository.
+
+The original Rust implementation is a reference for migration, not the intended production backend.
+
+Preserve the original source through Git history or an appropriate reference directory.
+
+Use this AGENTS.md as the independent BloodyFiles project's engineering instructions.
+
+Preserve relevant original documentation and update Rust-specific instructions when necessary.
+
+Never remove required copyright notices or third-party attribution.
+
+## 5. Blood-first development
+
+The application must be genuinely implemented in Blood.
+
+Requirements:
+
+- Application logic must be written in Blood.
+- The graphical interface must use Blood-compatible native UI technology.
+- The production application must not depend on the original Rust application.
+- Prefer Blood's official packages and standard library.
+- Replace Cargo as the production application build system.
+- Minimize unnecessary dependencies.
+- Keep platform-specific code separate from shared application logic.
+
+Do not silently replace unavailable Blood functionality with Python, JavaScript, or Rust application logic.
+
+Native interoperability, build tooling, or external system libraries may be used when necessary and explicitly documented.
+
+Never invent Blood syntax, APIs, package names, compiler options, or language features.
+
+Consult official documentation, actual source code, examples, and compiler diagnostics.
+
+Pin a verified Blood compiler version.
+
+If a Blood feature is missing, investigate alternatives before declaring it unsupported.
+
+## 6. Development environment
+
+The intended initial environment is:
+
+- Windows 11.
+- WSL2.
+- Ubuntu 24.04 LTS.
+- Visual Studio Code.
+- Blood programming language.
+
+Verify the actual environment before development.
+
+Check:
+
+- Blood version.
+- Clang and linker versions.
+- Standard library availability.
+- Blood UI packages.
+- WSLg.
+- Vulkan and rendering dependencies.
+- Available memory and disk space.
+
+Create and verify a minimal Blood program and a minimal native graphical application.
+
+The initial development target is a native Linux application accessible through WSLg.
+
+A standalone native Windows application is a major project objective.
+
+Do not claim Windows compatibility until it has been verified.
+
+## 7. Repository migration roadmap
+
+Analyze every major subsystem in the existing RustyFiles repository and maintain a mapping between original functionality and BloodyFiles implementation.
+
+### Phase 1 — Foundation
+
+- Blood project and build configuration.
+- Core application architecture.
+- Filesystem abstraction.
+- File metadata models.
+- Application state.
+- Error handling.
+- Automated testing infrastructure.
+
+### Phase 2 — File browsing
+
+- Directory navigation.
+- Back and forward navigation.
+- Breadcrumbs.
+- File and folder listing.
+- Sorting and filtering.
+- File selection.
+- Hidden files.
+- Favorites and bookmarks.
+
+### Phase 3 — Native desktop interface
+
+- Native application window.
+- Original BloodyFiles visual design.
+- Sidebar and toolbar.
+- Multiple tabs.
+- Dual-pane browsing.
+- Grid and list views.
+- Context menus.
+- Search interface.
+- Keyboard shortcuts.
+- Light and dark themes.
+
+### Phase 4 — File management
+
+- Copying.
+- Moving.
+- Renaming.
+- Folder creation.
+- Deletion.
+- Clipboard integration.
+- Drag and drop.
+- Conflict resolution.
+- Progress indicators.
+- Operation cancellation.
+- Undo or recovery where supported.
+
+### Phase 5 — Advanced functionality
+
+- File monitoring.
+- Background operations.
+- Large-directory optimization.
+- Virtualized file lists.
+- Archive browsing, creation, and extraction.
+- File previews.
+- Image and text previews.
+- Thumbnail generation.
+- Persistent settings.
+- Session restoration.
+- Localization.
+
+### Phase 6 — Extended feature parity
+
+Inspect remaining RustyFiles components.
+
+Implement additional functionality wherever technically feasible.
+
+Do not artificially restrict the application to these listed features if further functionality exists in the original repository.
+
+Document platform-specific limitations and unsupported capabilities.
+
+### Phase 7 — Windows and distribution
+
+- Investigate native Windows builds.
+- Configure supported platform integrations.
+- Produce reproducible release builds.
+- Verify executable startup.
+- Verify application functionality.
+- Document installation and execution.
+
+### Phase 8 — Final migration cleanup
+
+- Establish Blood as the primary project entry point.
+- Remove obsolete Rust-specific build requirements from the active implementation.
+- Preserve the original Rust reference.
+- Remove temporary migration code.
+- Verify independent compilation and execution.
+- Finalize project documentation.
+
+## 8. Coding standards
+
+- Prefer clear, maintainable, modular implementations.
+- Keep business logic separate from UI rendering.
+- Keep operating-system integrations separate from shared logic.
+- Never block the interface thread with slow filesystem, archive, or network operations.
+- Use background operations for expensive tasks.
+- Make failures explicit and recoverable.
+- Avoid duplicated logic.
+- Comments should explain why a decision exists, not restate obvious code.
+- Use English as the primary development and interface language.
+- Preserve a modular localization architecture.
+- New optional or experimental behavior should be disabled by default where appropriate.
+- Use supported Blood formatting and linting conventions.
+- Add tests for logic that can break.
+
+Do not weaken correctness or reliability for theoretical performance improvements.
+
+## 9. Filesystem safety and security
+
+BloodyFiles must protect user data.
+
+Requirements:
+
+- No silent overwrites.
+- No unintended deletion.
+- No unsafe recursive operations.
+- No unsafe archive extraction.
+- No unintended symlink traversal.
+- No data loss during failed operations.
+- Explicit error handling.
+- Appropriate confirmation for destructive actions.
+- Safe handling of file conflicts.
+
+Run destructive tests only in isolated, project-owned temporary directories.
+
+Use separate test settings and synthetic files.
+
+Never test destructive operations against personal documents or actual user directories.
+
+Do not terminate Windows Explorer, replace the system shell, change registry settings, modify file associations, or request administrator privileges as part of routine testing.
+
+## 10. Building and verification
+
+Use supported Blood commands, verified against the installed compiler:
+
+- `blood check`
+- `blood test`
+- `blood build`
+- `blood run`
+- `blood lint`
+
+After each meaningful implementation:
+
+- Verify compilation.
+- Run relevant unit tests.
+- Run integration tests.
+- Exercise the implemented functionality.
+- Review regressions.
+- Record the results.
+
+Coordinate parallel builds to avoid excessive CPU, memory, or disk usage.
+
+Investigate failing tests rather than deleting, disabling, or weakening them.
+
+A compilation success is not proof that the graphical application works.
+
+Run the application in a real window whenever supported.
+
+Use screenshots
